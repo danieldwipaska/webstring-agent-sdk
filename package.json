@@ -1,0 +1,33 @@
+{
+  "name": "webstring-agent-sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency Node.js/TypeScript SDK for reporting system telemetry, application health, peripherals, and alert events to Webstring.",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/cjs/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && tsc -p tsconfig.esm.json && printf '{\"type\":\"commonjs\"}\\n' > dist/cjs/package.json && printf '{\"type\":\"module\"}\\n' > dist/esm/package.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/agent.test.mjs",
+    "prepare": "npm run build"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.7.3"
+  },
+  "license": "MIT"
+}

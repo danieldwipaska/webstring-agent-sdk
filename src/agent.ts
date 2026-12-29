@@ -15,11 +15,18 @@ import type {
 const DOWN_APP_STATES = new Set([
   'disconnected',
   'error',
-  'stopped',
+  'failed',
+  'crashed',
+  'offline',
   'expired',
   'logged_out',
+  'stopped',
   'qr_ready',
+  'pairing_code',
+  'unhealthy',
+  'timeout',
   'degraded',
+  'warning',
 ]);
 
 function sanitizeNodeId(raw: string): string {
@@ -46,6 +53,7 @@ export function createWebstringAgent(
   let initialTimer: ReturnType<typeof setTimeout> | null = null;
   let heartbeatInFlight: Promise<PostResult> | null = null;
   let heartbeatRequested = false;
+  let stoppingOverride: { status: AppHealthStatus; reason: string } | null = null;
 
   function resolveConfig() {
     const baseUrl = (options.url ?? process.env.WEBSTRING_URL ?? '')
@@ -137,6 +145,11 @@ export function createWebstringAgent(
       ...dynamicApp,
     };
 
+    if (stoppingOverride) {
+      app.healthStatus = stoppingOverride.status;
+      app.lastError = app.lastError || stoppingOverride.reason;
+    }
+
     const normalizedHealth = String(app.healthStatus || 'unknown').toLowerCase();
     const anyPrinterDown = printers.some((p) => !p.connected);
     const isDegraded = anyPrinterDown || DOWN_APP_STATES.has(normalizedHealth);
@@ -183,6 +196,7 @@ export function createWebstringAgent(
   }
 
   function start(): void {
+    stoppingOverride = null;
     if (heartbeatTimer) {
       clearInterval(heartbeatTimer);
       heartbeatTimer = null;
@@ -222,7 +236,12 @@ export function createWebstringAgent(
   }
 
   async function stop(stopOpts: StopOptions = {}): Promise<void> {
-    const { flush = true, timeoutMs = 1500 } = stopOpts;
+    const {
+      flush = true,
+      timeoutMs = 1500,
+      status = 'stopped',
+      reason = 'Service shutting down',
+    } = stopOpts;
 
     if (initialTimer) {
       clearTimeout(initialTimer);
@@ -235,13 +254,24 @@ export function createWebstringAgent(
 
     if (!flush || !isEnabled()) return;
 
+    stoppingOverride = {
+      status: String(status || 'stopped').trim().toLowerCase() as AppHealthStatus,
+      reason: String(reason || '').slice(0, 500),
+    };
+
     try {
+      const flushShutdown = async () => {
+        const snapshot = await getSnapshot();
+        return post('heartbeat', snapshot);
+      };
       await Promise.race([
-        sendHeartbeat(),
+        flushShutdown(),
         new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
       ]);
     } catch {
       // Never block graceful shutdown
+    } finally {
+      stoppingOverride = null;
     }
   }
 

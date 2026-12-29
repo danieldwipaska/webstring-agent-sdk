@@ -76,6 +76,28 @@ describe('webstring-agent-sdk', () => {
     }
   });
 
+  it('flushes stopped status on stop() even when getAppStatus returns online', async () => {
+    const mock = await startMockServer();
+    try {
+      const agent = createWebstringAgent({
+        url: mock.url,
+        agentKey: 'test-secret-key',
+        nodeId: 'stop-test',
+        appName: 'wa-gateway',
+        getAppStatus: () => ({ healthStatus: 'online', lastError: '' }),
+        logger: { log: () => {}, warn: () => {} },
+      });
+
+      await agent.stop({ flush: true, reason: 'Restarting service' });
+      assert.equal(mock.received.length, 1);
+      assert.equal(mock.received[0].body.status, 'degraded');
+      assert.equal(mock.received[0].body.app.healthStatus, 'stopped');
+      assert.equal(mock.received[0].body.app.lastError, 'Restarting service');
+    } finally {
+      await mock.close();
+    }
+  });
+
   it('skips cleanly when url or agentKey is missing', async () => {
     const agent = createWebstringAgent({
       url: '',

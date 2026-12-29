@@ -51,6 +51,7 @@ export interface AppSnapshot {
   uptimeSeconds: number;
   healthStatus: AppHealthStatus;
   lastError: string;
+  metrics?: Record<string, string | number | boolean>;
   totalPrints?: number;
   failedPrints?: number;
   lastPrintAt?: string | null;
@@ -118,6 +119,10 @@ export interface PostResult {
 export interface StopOptions {
   flush?: boolean;
   timeoutMs?: number;
+  /** Health status to report in the final shutdown heartbeat (default: 'stopped') */
+  status?: AppHealthStatus;
+  /** Optional shutdown reason / lastError fallback when stopping */
+  reason?: string;
 }
 
 export interface WebstringAgent {
